@@ -50,6 +50,10 @@ dependencies:
   package_info_plus: ^10.2.2
   ota_update: ^7.1.0
 dependency_overrides:
+  # Copia de on_audio_query_android 1.1.0 que compila con Gradle actual
+  # (ver third_party/on_audio_query_android/PATCHES.md).
+  on_audio_query_android:
+    path: third_party/on_audio_query_android
   path_provider_android: 2.2.22
   # Copia de youtube_explode_dart 3.1.0 con un arreglo en la búsqueda
   # (ver third_party/youtube_explode_dart/PATCHES.md). Quitar cuando
