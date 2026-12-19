@@ -321,74 +321,86 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             ],
           ),
         ),
-        body: Stack(
+        body: Column(
           children: [
-            BarcelonaWatermark(
-              bottomPadding: playerState.currentSong != null ? 80 : 0,
-            ),
-            TabBarView(
-              children: [
-                HomeTab(hasActiveMiniPlayer: playerState.currentSong != null),
-                _buildSongsTab(
-                  libraryState,
-                  libraryNotifier,
-                  playerState,
-                  playerNotifier,
-                  tokens,
-                ),
-                _buildLibraryTab(
-                  context,
-                  ref,
-                  playerState.currentSong != null,
-                  tokens,
-                ),
-                _buildArtistsTab(
-                  context,
-                  libraryState,
-                  playerState,
-                  playerNotifier,
-                  tokens,
-                ),
-                _buildAlbumsTab(
-                  context,
-                  ref,
-                  libraryState,
-                  playerState,
-                  playerNotifier,
-                  tokens,
-                ),
-                SavedYoutubePlaylistsTab(
-                  hasActiveMiniPlayer: playerState.currentSong != null,
-                ),
-              ],
-            ),
-            if (playerState.currentSong != null)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: ClipRect(
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: tokens.background.withAlpha(
-                          tokens.isDark ? 180 : 215,
-                        ),
-                        border: Border(
-                          top: BorderSide(
-                            color: tokens.border.withAlpha(
-                              tokens.isDark ? 50 : 35,
+            const AppUpdateDownloadStrip(),
+            Expanded(
+              child: Stack(
+                children: [
+                  BarcelonaWatermark(
+                    bottomPadding: playerState.currentSong != null ? 80 : 0,
+                  ),
+                  TabBarView(
+                    children: [
+                      HomeTab(
+                        hasActiveMiniPlayer: playerState.currentSong != null,
+                      ),
+                      _buildSongsTab(
+                        libraryState,
+                        libraryNotifier,
+                        playerState,
+                        playerNotifier,
+                        tokens,
+                      ),
+                      _buildLibraryTab(
+                        context,
+                        ref,
+                        playerState.currentSong != null,
+                        tokens,
+                      ),
+                      _buildArtistsTab(
+                        context,
+                        libraryState,
+                        playerState,
+                        playerNotifier,
+                        tokens,
+                      ),
+                      _buildAlbumsTab(
+                        context,
+                        ref,
+                        libraryState,
+                        playerState,
+                        playerNotifier,
+                        tokens,
+                      ),
+                      SavedYoutubePlaylistsTab(
+                        hasActiveMiniPlayer: playerState.currentSong != null,
+                      ),
+                    ],
+                  ),
+                  if (playerState.currentSong != null)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: ClipRect(
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: tokens.background.withAlpha(
+                                tokens.isDark ? 180 : 215,
+                              ),
+                              border: Border(
+                                top: BorderSide(
+                                  color: tokens.border.withAlpha(
+                                    tokens.isDark ? 50 : 35,
+                                  ),
+                                  width: 1,
+                                ),
+                              ),
                             ),
-                            width: 1,
+                            child: const SafeArea(
+                              top: false,
+                              child: MiniPlayer(),
+                            ),
                           ),
                         ),
                       ),
-                      child: const SafeArea(top: false, child: MiniPlayer()),
                     ),
-                  ),
-                ),
+                ],
               ),
+            ),
           ],
         ),
       ),

@@ -10,6 +10,7 @@ import '../data/repositories_impl/youtube_repository_impl.dart';
 import '../data/repositories_impl/party_repository_impl.dart';
 import '../domain/repositories/party_repository.dart';
 import '../domain/repositories/youtube_repository.dart';
+import 'state/app_update_download_notifier.dart';
 import 'state/party_session_notifier.dart';
 import 'state/party_sync_controller.dart';
 import 'state/party_session_state.dart';
@@ -263,6 +264,12 @@ final songMetadataLocalDataSourceProvider =
 final appUpdateCheckerProvider = Provider<AppUpdateChecker>(
   (ref) => AppUpdateChecker(AppUpdateRemoteDataSource()),
 );
+
+/// Descarga de la versión nueva; sigue aunque se cierre el aviso.
+final appUpdateDownloadProvider =
+    NotifierProvider<AppUpdateDownloadNotifier, AppUpdateDownloadState>(
+      AppUpdateDownloadNotifier.new,
+    );
 
 /// Lo que el usuario escuchó (base del inicio personalizado).
 final listeningHistoryProvider =

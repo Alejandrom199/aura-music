@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:ota_update/ota_update.dart';
 
 import '../../application/providers.dart';
+import '../../application/state/app_update_download_notifier.dart';
 import '../../domain/entities/app_release.dart';
 
 /// Aviso de versión nueva: se revisa una vez al abrir la app. Si el usuario
@@ -22,10 +22,16 @@ class AppUpdatePrompt {
       builder: (context) => _UpdateAvailableDialog(release: release),
     );
     if (accepted != true || !context.mounted) return;
-    await showDialog<void>(
+    ref.read(appUpdateDownloadProvider.notifier).start(release);
+    await showDownload(context);
+  }
+
+  /// Muestra cómo va la descarga. Se puede cerrar: la descarga sigue y al
+  /// terminar se abre el instalador.
+  static Future<void> showDownload(BuildContext context) {
+    return showDialog<void>(
       context: context,
-      barrierDismissible: false,
-      builder: (context) => _DownloadDialog(release: release),
+      builder: (context) => const _DownloadDialog(),
     );
   }
 }
@@ -60,93 +66,116 @@ class _UpdateAvailableDialog extends StatelessWidget {
   }
 }
 
-class _DownloadDialog extends StatefulWidget {
-  final AppRelease release;
-
-  const _DownloadDialog({required this.release});
+class _DownloadDialog extends ConsumerWidget {
+  const _DownloadDialog();
 
   @override
-  State<_DownloadDialog> createState() => _DownloadDialogState();
-}
-
-class _DownloadDialogState extends State<_DownloadDialog> {
-  double? _progress;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _start();
-  }
-
-  void _start() {
-    setState(() {
-      _progress = null;
-      _error = null;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final download = ref.watch(appUpdateDownloadProvider);
+    final notifier = ref.read(appUpdateDownloadProvider.notifier);
+    ref.listen(appUpdateDownloadProvider, (_, next) {
+      // Ya está el instalador de Android en pantalla.
+      if (next.phase == AppUpdateDownloadPhase.installing) {
+        Navigator.of(context).maybePop();
+      }
     });
-    try {
-      OtaUpdate()
-          .execute(
-            widget.release.apkUrl,
-            destinationFilename: 'aura-music-${widget.release.version}.apk',
-          )
-          .listen(_onEvent, onError: (Object e) => _fail('$e'));
-    } catch (e) {
-      _fail('$e');
-    }
-  }
 
-  void _onEvent(OtaEvent event) {
-    if (!mounted) return;
-    switch (event.status) {
-      case OtaStatus.DOWNLOADING:
-        final percent = double.tryParse(event.value ?? '');
-        setState(() => _progress = percent == null ? null : percent / 100);
-      case OtaStatus.INSTALLING:
-      case OtaStatus.INSTALLATION_DONE:
-        // Ya está el instalador de Android en pantalla.
-        Navigator.of(context).pop();
-      case OtaStatus.ALREADY_RUNNING_ERROR:
-        _fail('Ya se está descargando.');
-      case OtaStatus.PERMISSION_NOT_GRANTED_ERROR:
-        _fail('Permite instalar aplicaciones desde Aura e inténtalo otra vez.');
-      default:
-        _fail('No se pudo descargar la actualización.');
-    }
-  }
-
-  void _fail(String message) {
-    if (mounted) setState(() => _error = message);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final error = _error;
+    final error = download.error;
+    final progress = download.progress;
+    final version = download.release?.version;
     return AlertDialog(
-      title: const Text('Actualizando'),
+      title: Text(version == null ? 'Actualizando' : 'Versión $version'),
       content: error != null
           ? Text(error)
           : Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                LinearProgressIndicator(value: _progress),
+                LinearProgressIndicator(value: progress),
                 const SizedBox(height: 12),
                 Text(
-                  _progress == null
+                  progress == null
                       ? 'Descargando...'
-                      : 'Descargando ${(_progress! * 100).round()}%',
+                      : 'Descargando ${(progress * 100).round()}%',
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Puedes cerrar esto y seguir usando la app; al terminar '
+                  'se abre el instalador.',
+                  style: TextStyle(fontSize: 12),
                 ),
               ],
             ),
       actions: [
         if (error != null) ...[
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () {
+              notifier.dismissError();
+              Navigator.of(context).pop();
+            },
             child: const Text('Cerrar'),
           ),
-          FilledButton(onPressed: _start, child: const Text('Reintentar')),
-        ],
+          FilledButton(
+            onPressed: notifier.retry,
+            child: const Text('Reintentar'),
+          ),
+        ] else
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Segundo plano'),
+          ),
       ],
+    );
+  }
+}
+
+/// Barra fina arriba de la pantalla mientras se baja la versión nueva (o si
+/// falló). Al tocarla se vuelve a ver el detalle.
+class AppUpdateDownloadStrip extends ConsumerWidget {
+  const AppUpdateDownloadStrip({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final download = ref.watch(appUpdateDownloadProvider);
+    final failed = download.phase == AppUpdateDownloadPhase.failed;
+    if (download.phase != AppUpdateDownloadPhase.downloading && !failed) {
+      return const SizedBox.shrink();
+    }
+    final scheme = Theme.of(context).colorScheme;
+    final progress = download.progress;
+    return Material(
+      color: failed ? scheme.errorContainer : scheme.primaryContainer,
+      child: InkWell(
+        onTap: () => AppUpdatePrompt.showDownload(context),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                failed
+                    ? 'No se pudo bajar la versión nueva · toca para reintentar'
+                    : progress == null
+                    ? 'Bajando la versión ${download.release?.version}...'
+                    : 'Bajando la versión ${download.release?.version} · '
+                          '${(progress * 100).round()}%',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: failed
+                      ? scheme.onErrorContainer
+                      : scheme.onPrimaryContainer,
+                ),
+              ),
+              if (!failed) ...[
+                const SizedBox(height: 4),
+                LinearProgressIndicator(value: progress, minHeight: 3),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

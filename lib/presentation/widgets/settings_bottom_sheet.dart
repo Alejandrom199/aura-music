@@ -1,6 +1,7 @@
 import '../../core/config/env.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import '../../application/providers.dart';
 import '../theme/comic_theme_tokens.dart';
 import 'dj_mixer_sheet.dart';
@@ -516,6 +517,21 @@ void _showAbout(BuildContext context, ComicThemeTokens tokens) {
               fontSize: 20,
               fontWeight: FontWeight.w900,
             ),
+          ),
+          const SizedBox(height: 4),
+          FutureBuilder<PackageInfo>(
+            future: PackageInfo.fromPlatform(),
+            builder: (context, snapshot) {
+              final info = snapshot.data;
+              return Text(
+                info == null ? ' ' : 'Versión ${info.version}',
+                style: TextStyle(
+                  color: tokens.textSecondary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              );
+            },
           ),
           const SizedBox(height: 8),
           Text(
