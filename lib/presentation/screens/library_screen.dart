@@ -10,6 +10,7 @@ import '../../domain/entities/song.dart';
 import '../theme/comic_theme_tokens.dart';
 import 'party_screen.dart';
 import 'youtube_search_screen.dart';
+import '../widgets/home_tab.dart';
 import '../widgets/app_update_prompt.dart';
 import '../widgets/alphabet_scrubber.dart';
 import '../widgets/barcelona_watermark.dart';
@@ -86,7 +87,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         .length;
 
     return DefaultTabController(
-      length: 5,
+      length: 6,
       child: Scaffold(
         backgroundColor: tokens.background,
         appBar: AppBar(
@@ -171,6 +172,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             labelColor: tokens.isDark ? tokens.primary : tokens.textPrimary,
             unselectedLabelColor: tokens.textSecondary,
             tabs: [
+              const Tab(
+                child: Text(
+                  'Inicio',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                ),
+              ),
               Tab(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -321,6 +328,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             ),
             TabBarView(
               children: [
+                HomeTab(hasActiveMiniPlayer: playerState.currentSong != null),
                 _buildSongsTab(
                   libraryState,
                   libraryNotifier,

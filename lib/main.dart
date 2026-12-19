@@ -83,6 +83,9 @@ class _MusicPlayerAppState extends ConsumerState<MusicPlayerApp>
     final tokens = themeState.tokens;
     // Mantiene viva la sincronización de la party mientras la app corre.
     ref.watch(partySyncControllerProvider);
+    // Registra lo que se escucha para el inicio personalizado. listen y no
+    // watch: lo mantiene vivo sin reconstruir toda la app en cada escucha.
+    ref.listen(listeningHistoryProvider, (_, _) {});
 
     ref.listen(playerNotifierProvider.select((s) => s.playbackError), (
       previous,

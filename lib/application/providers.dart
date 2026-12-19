@@ -19,6 +19,9 @@ import '../domain/entities/youtube_playlist.dart';
 import '../core/config/env.dart';
 import '../data/datasources/app_update_remote_datasource.dart';
 import 'state/app_update_checker.dart';
+import 'state/listening_history_notifier.dart';
+import '../domain/entities/listening_history.dart';
+import '../domain/entities/song.dart';
 import 'state/youtube_search_notifier.dart';
 import 'state/youtube_search_state.dart';
 import '../data/repositories_impl/audio_player_repository_impl.dart';
@@ -260,3 +263,26 @@ final songMetadataLocalDataSourceProvider =
 final appUpdateCheckerProvider = Provider<AppUpdateChecker>(
   (ref) => AppUpdateChecker(AppUpdateRemoteDataSource()),
 );
+
+/// Lo que el usuario escuchó (base del inicio personalizado).
+final listeningHistoryProvider =
+    NotifierProvider<ListeningHistoryNotifier, ListeningHistory>(
+      ListeningHistoryNotifier.new,
+    );
+
+/// "Para ti" (R-H4): canciones de YouTube relacionadas con [seed]. Si
+/// YouTube no da relacionadas (a veces rechaza la consulta aunque el video
+/// suene), se buscan canciones del mismo artista. Se pide una vez por semilla.
+final forYouProvider = FutureProvider.autoDispose.family<List<Song>, Song>((
+  ref,
+  seed,
+) async {
+  final youtube = ref.read(youtubeRepositoryProvider);
+  try {
+    final related = await youtube.related(seed.youtubeId!);
+    if (related.isNotEmpty) return related;
+  } catch (_) {
+    // Plan B abajo.
+  }
+  return youtube.search(seed.artist);
+});
