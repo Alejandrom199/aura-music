@@ -36,6 +36,31 @@ class YoutubeFullscreenScreen extends ConsumerStatefulWidget {
 
 class _YoutubeFullscreenScreenState
     extends ConsumerState<YoutubeFullscreenScreen> {
+  /// Espera después de quedar en horizontal antes de poner el video.
+  static const Duration _settleDelay = Duration(milliseconds: 400);
+
+  /// El video se pone recién cuando la pantalla terminó de girar. El
+  /// reproductor de YouTube mide su tamaño al girar; si lo hace a mitad de
+  /// giro (pasa en teléfonos lentos) se queda con un tamaño viejo y el video
+  /// sale como un cuadrado chico con negro alrededor.
+  bool _isRotationSettled = false;
+  Timer? _settleTimer;
+
+  void _watchRotation(BuildContext context) {
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    if (!isLandscape) {
+      // Volvió a vertical a mitad de camino: se espera de nuevo.
+      _settleTimer?.cancel();
+      _settleTimer = null;
+      return;
+    }
+    if (_isRotationSettled || _settleTimer != null) return;
+    _settleTimer = Timer(_settleDelay, () {
+      if (mounted) setState(() => _isRotationSettled = true);
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -48,6 +73,7 @@ class _YoutubeFullscreenScreenState
 
   @override
   void dispose() {
+    _settleTimer?.cancel();
     // Las mismas orientaciones que permite main.dart.
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
@@ -89,6 +115,8 @@ class _YoutubeFullscreenScreenState
       playerNotifierProvider.select((s) => s.currentSong?.title ?? ''),
     );
 
+    _watchRotation(context);
+
     return Scaffold(
       backgroundColor: Colors.black,
       body: LayoutBuilder(
@@ -115,8 +143,9 @@ class _YoutubeFullscreenScreenState
                 child: SizedBox(
                   width: videoWidth,
                   height: videoHeight,
-                  child: const YoutubeVideoSlot(
-                    overlay: _FullscreenVideoControls(),
+                  child: YoutubeVideoSlot(
+                    hideVideo: !_isRotationSettled,
+                    overlay: const _FullscreenVideoControls(),
                   ),
                 ),
               ),

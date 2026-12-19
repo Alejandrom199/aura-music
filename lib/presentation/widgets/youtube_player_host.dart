@@ -17,7 +17,13 @@ class YoutubeVideoSlot extends StatefulWidget {
     super.key,
     this.borderRadius = BorderRadius.zero,
     this.overlay,
+    this.hideVideo = false,
   });
+
+  /// Este lugar está activo pero todavía no debe mostrar el video (p. ej.
+  /// mientras la pantalla gira): el video se esconde en vez de irse a otro
+  /// lugar de más abajo.
+  final bool hideVideo;
 
   /// Esquinas del lugar, para que el video calce con el diseño.
   final BorderRadius borderRadius;
@@ -38,6 +44,7 @@ class YoutubeVideoSlot extends StatefulWidget {
     final slot = _slots.isEmpty ? null : _slots.last;
     final renderObject = slot?._slotKey.currentContext?.findRenderObject();
     if (slot == null ||
+        slot.widget.hideVideo ||
         renderObject is! RenderBox ||
         !renderObject.attached ||
         !renderObject.hasSize) {
