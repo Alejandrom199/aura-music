@@ -48,6 +48,8 @@ class MainActivity : FlutterActivity() {
                         val artist = call.argument<String>("artist") ?: "Artista"
                         val isPlaying = call.argument<Boolean>("isPlaying") ?: true
                         val artworkBytes = call.argument<ByteArray>("artworkBytes")
+                        val positionMs = call.argument<Number>("positionMs")?.toLong() ?: -1L
+                        val durationMs = call.argument<Number>("durationMs")?.toLong() ?: 0L
 
                         val serviceIntent = Intent(context, MediaNotificationService::class.java).apply {
                             action = MediaNotificationService.ACTION_START_OR_UPDATE
@@ -55,6 +57,8 @@ class MainActivity : FlutterActivity() {
                             putExtra(MediaNotificationService.EXTRA_ARTIST, artist)
                             putExtra(MediaNotificationService.EXTRA_IS_PLAYING, isPlaying)
                             putExtra(MediaNotificationService.EXTRA_ARTWORK, artworkBytes)
+                            putExtra(MediaNotificationService.EXTRA_POSITION_MS, positionMs)
+                            putExtra(MediaNotificationService.EXTRA_DURATION_MS, durationMs)
                         }
 
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -62,7 +66,6 @@ class MainActivity : FlutterActivity() {
                         } else {
                             context.startService(serviceIntent)
                         }
-                        updateShowWhenLocked(isPlaying)
                         result.success(true)
                     }
                     "stopNotification" -> {
@@ -70,7 +73,6 @@ class MainActivity : FlutterActivity() {
                             action = MediaNotificationService.ACTION_STOP
                         }
                         context.startService(serviceIntent)
-                        updateShowWhenLocked(false)
                         result.success(true)
                     }
                     else -> result.notImplemented()
@@ -149,28 +151,6 @@ class MainActivity : FlutterActivity() {
                 volumeObserver!!
             )
         } catch (_: Exception) {}
-    }
-
-    private fun updateShowWhenLocked(enable: Boolean) {
-        runOnUiThread {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                setShowWhenLocked(enable)
-                setTurnScreenOn(enable)
-            } else {
-                @Suppress("DEPRECATION")
-                if (enable) {
-                    window.addFlags(
-                        android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                        android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
-                    )
-                } else {
-                    window.clearFlags(
-                        android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                        android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
-                    )
-                }
-            }
-        }
     }
 
     /**

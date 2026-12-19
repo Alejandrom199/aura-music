@@ -14,6 +14,7 @@ import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 
 class MediaNotificationService : Service() {
 
@@ -32,6 +33,8 @@ class MediaNotificationService : Service() {
         const val EXTRA_ARTIST = "extra_artist"
         const val EXTRA_IS_PLAYING = "extra_is_playing"
         const val EXTRA_ARTWORK = "extra_artwork"
+        const val EXTRA_POSITION_MS = "extra_position_ms"
+        const val EXTRA_DURATION_MS = "extra_duration_ms"
 
         var isServiceRunning = false
     }
@@ -45,11 +48,16 @@ class MediaNotificationService : Service() {
             isActive = true
             setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS)
             setCallback(object : MediaSession.Callback() {
+                // Play y pausa van por separado: con un "alternar", si Android
+                // y la app no coinciden en el estado, el botón hace lo contrario.
                 override fun onPlay() {
-                    MainActivity.sendActionToFlutter("play_pause")
+                    MainActivity.sendActionToFlutter("play")
                 }
                 override fun onPause() {
-                    MainActivity.sendActionToFlutter("play_pause")
+                    MainActivity.sendActionToFlutter("pause")
+                }
+                override fun onSeekTo(pos: Long) {
+                    MainActivity.sendActionToFlutter("seek:$pos")
                 }
                 override fun onSkipToNext() {
                     MainActivity.sendActionToFlutter("next")
@@ -74,7 +82,9 @@ class MediaNotificationService : Service() {
                 val artist = intent.getStringExtra(EXTRA_ARTIST) ?: "Artista desconocido"
                 val isPlaying = intent.getBooleanExtra(EXTRA_IS_PLAYING, true)
                 val artworkBytes = intent.getByteArrayExtra(EXTRA_ARTWORK)
-                showNotification(title, artist, isPlaying, artworkBytes)
+                val positionMs = intent.getLongExtra(EXTRA_POSITION_MS, -1L)
+                val durationMs = intent.getLongExtra(EXTRA_DURATION_MS, 0L)
+                showNotification(title, artist, isPlaying, artworkBytes, positionMs, durationMs)
                 isServiceRunning = true
             }
             ACTION_PREVIOUS -> {
@@ -94,7 +104,14 @@ class MediaNotificationService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun showNotification(title: String, artist: String, isPlaying: Boolean, artworkBytes: ByteArray?) {
+    private fun showNotification(
+        title: String,
+        artist: String,
+        isPlaying: Boolean,
+        artworkBytes: ByteArray?,
+        positionMs: Long,
+        durationMs: Long,
+    ) {
         val openAppIntent = Intent(this, MainActivity::class.java).apply {
             this.flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -130,6 +147,10 @@ class MediaNotificationService : Service() {
         val metadataBuilder = MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, title)
             .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
+        // Con la duración, Android muestra la barra para adelantar.
+        if (durationMs > 0) {
+            metadataBuilder.putLong(MediaMetadata.METADATA_KEY_DURATION, durationMs)
+        }
         if (bitmap != null) {
             metadataBuilder.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, bitmap)
         }
@@ -144,9 +165,16 @@ class MediaNotificationService : Service() {
                 PlaybackState.ACTION_PLAY_PAUSE or
                 PlaybackState.ACTION_SKIP_TO_NEXT or
                 PlaybackState.ACTION_SKIP_TO_PREVIOUS or
+                PlaybackState.ACTION_SEEK_TO or
                 PlaybackState.ACTION_STOP
             )
-            .setState(playbackStateVal, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1.0f)
+            // Posición de este momento; Android la avanza solo mientras suena.
+            .setState(
+                playbackStateVal,
+                if (positionMs >= 0) positionMs else PlaybackState.PLAYBACK_POSITION_UNKNOWN,
+                if (isPlaying) 1.0f else 0f,
+                SystemClock.elapsedRealtime()
+            )
             .build()
         mediaSession?.setPlaybackState(playbackState)
 

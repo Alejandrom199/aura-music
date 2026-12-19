@@ -26,7 +26,14 @@ class PlayerNotifier extends Notifier<PlaybackState> {
   /// `startForegroundService`; repetirlos en ráfaga y luego detener el
   /// servicio hace que Android cierre la app
   /// (ForegroundServiceDidNotStartInTimeException).
-  ({int songId, String title, bool isPlaying})? _shownNotification;
+  ({int songId, String title, bool isPlaying, int durationMs})?
+  _shownNotification;
+
+  /// Sube con cada pedido de actualizar la notificación. La portada tarda en
+  /// cargar: si mientras tanto llegó otro pedido, el viejo se descarta para
+  /// no dejar la notificación con un estado pasado (p. ej. "en pausa"
+  /// mientras suena, y entonces sus botones hacen lo contrario).
+  int _notificationRequest = 0;
 
   @override
   PlaybackState build() {
@@ -64,6 +71,24 @@ class PlayerNotifier extends Notifier<PlaybackState> {
     _notificationService.initialize(
       onPrevious: skipToPrevious,
       onPlayPause: togglePlayPause,
+      onPlay: () {
+        if (!state.isPlaying) togglePlayPause();
+      },
+      onPause: () {
+        if (state.isPlaying) togglePlayPause();
+      },
+      onSeek: (position) async {
+        await seek(position);
+        final song = state.currentSong;
+        if (song != null) {
+          _updateNotificationForSong(
+            song,
+            state.isPlaying,
+            position: position,
+            force: true,
+          );
+        }
+      },
       onNext: skipToNext,
       onStop: () {
         _playerRepository.stop();
@@ -78,23 +103,34 @@ class PlayerNotifier extends Notifier<PlaybackState> {
     );
   }
 
-  Future<void> _updateNotificationForSong(Song song, bool isPlaying) async {
+  Future<void> _updateNotificationForSong(
+    Song song,
+    bool isPlaying, {
+    Duration? position,
+    bool force = false,
+  }) async {
     final notification = (
       songId: song.id,
       title: song.title,
       isPlaying: isPlaying,
+      durationMs: state.duration.inMilliseconds,
     );
-    if (notification == _shownNotification) return;
+    if (!force && notification == _shownNotification) return;
     _shownNotification = notification;
+    final request = ++_notificationRequest;
+    final shownPosition = position ?? state.position;
 
     final artworkBytes = await CachedArtworkWidget.getArtworkBytes(
       song.id,
       remoteUrl: song.artworkUrl,
     );
+    if (request != _notificationRequest) return;
     await _notificationService.updateNotification(
       title: song.title,
       artist: song.artist,
       isPlaying: isPlaying,
+      position: shownPosition,
+      duration: state.duration,
       artworkBytes: artworkBytes,
     );
   }
@@ -115,6 +151,8 @@ class PlayerNotifier extends Notifier<PlaybackState> {
       _playerRepository.durationStream.listen((duration) {
         if (duration != null) {
           state = state.copyWith(duration: duration);
+          final song = state.currentSong;
+          if (song != null) _updateNotificationForSong(song, state.isPlaying);
         }
       }),
     );
